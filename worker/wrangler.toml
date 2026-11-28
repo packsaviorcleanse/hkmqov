@@ -1,0 +1,36 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+name = "post-quantum-ready"
+main = "src/main.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+routes = [
+  { pattern = "postquantumready.dev/*", zone_name = "postquantumready.dev" },
+  { pattern = "www.postquantumready.dev/*", zone_name = "postquantumready.dev" },
+]
+
+[vars]
+CANONICAL_HOST = "postquantumready.dev"
+# Secret, set with `wrangler secret put ORIGIN_SHARED_SECRET`; the Worker passes it to the container.
+# ORIGIN_URL is only used if the SCANNER binding below is removed (an external origin instead).
+
+# The app (repo-root Dockerfile) runs as a Cloudflare Container. Needs the Workers Paid plan.
+# Durable Object scheduling: scanner.js picks the image and instance size in start(). The policy
+# cannot be changed after the application exists, so it is set from the first deploy.
+[[containers]]
+class_name = "Scanner"
+scheduling_policy = "durable_object"
+
+[containers.images.base]
+dockerfile = "../Dockerfile"
+build_context = ".."
+
+[[durable_objects.bindings]]
+name = "SCANNER"
+class_name = "Scanner"
+
+[exports.Scanner]
+type = "durable-object"
+storage = "sqlite"
+
+[observability]
+enabled = true

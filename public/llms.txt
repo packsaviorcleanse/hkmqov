@@ -1,0 +1,102 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+# Post-Quantum Ready
+
+> Live TLS 1.3 handshake probe and X.509 certificate chain inspector scoring public websites on post-quantum readiness, based solely on observable wire-level checks.
+
+- Site: https://postquantumready.dev (redirects from postquantumready.dev, .dev, and .org)
+- Source (MIT): https://github.com/nirholas/post-quantum-ready
+- Streamable HTTP MCP server: https://postquantumready.dev/mcp
+- Public JSON API: https://postquantumready.dev/api/v1/check?domain=cloudflare.com
+
+## When to use this
+
+Use Post-Quantum Ready when you need live wire-level verification of whether a public website or API endpoint negotiates hybrid post-quantum TLS key exchange (X25519MLKEM768 or another standardized NIST ML-KEM group) and whether its presented X.509 certificate chain is ready for browser and cryptographic transitions.
+
+Best-fit agent tasks:
+- Auditing domains a project serves or depends on for X25519MLKEM768 (RFC 10024 / FIPS 203) support.
+- Detecting deprecated TLSv1.0 or TLSv1.1 acceptance and non-forward-secret static RSA key exchange (TLS_RSA_WITH_*).
+- Identifying certificate chains that rely on ECDSA P-256 intermediate or root CAs ahead of Chrome and Apple's March 15, 2027 distrust deadline (and Apple's January 15, 2027 subscriber signing ban).
+- Checking leaf certificate lifetimes against the CA/Browser Forum schedule (200 days in 2026, 100 days in March 2027, 47 days in 2029).
+
+How to call it:
+- Preferred for MCP clients: connect via Streamable HTTP (no credentials) to `https://postquantumready.dev/mcp` and call `check_domain` with `{"domain": "example.com"}`. Use `get_scoring_methodology` for the rubric and `get_developer_docs` for integration details.
+- Preferred for scripts and curl: call `GET https://postquantumready.dev/api/v1/check?domain=example.com`.
+- Token-light page reading: send `Accept: text/markdown` to any public page (`/`, `/docs`, `/methodology`, `/research`, `/about`, `/contact`, `/privacy`).
+
+Do not use this service to probe private/internal hosts, localhost, or raw IP addresses (all are blocked by SSRF protection), and do not treat a score as a formal compliance certification.
+
+## Main pages and discovery endpoints
+
+- [Web app and live scanner](https://postquantumready.dev/)
+- [Developer docs (MCP and REST API)](https://postquantumready.dev/docs)
+- [100-point scoring methodology](https://postquantumready.dev/methodology)
+- [Post-quantum deadlines and standards timeline](https://postquantumready.dev/research) (JSON: /api/v1/research, MCP tool: get_pq_deadlines)
+- [Post-quantum code scanner](https://postquantumready.dev/code): scan a public GitHub repo for quantum-vulnerable crypto (JSON: /api/v1/scan-repo?repo=owner/name, MCP tools: scan_repository, scan_source, CLI: `npx post-quantum-ready code .`)
+- [npm CLI and stdio MCP server](https://www.npmjs.com/package/post-quantum-ready): `npx post-quantum-ready example.com`, `npx -y post-quantum-ready mcp`
+- [Guide: turn on X25519MLKEM768 by stack](https://github.com/nirholas/post-quantum-ready/blob/main/docs/enable-ml-kem.md)
+- [Post-quantum briefing, December 2026 (sourced)](https://github.com/nirholas/post-quantum-ready/blob/main/docs/post-quantum-briefing-2026-12.md)
+- [Source code (MIT)](https://github.com/nirholas/post-quantum-ready)
+- [About](https://postquantumready.dev/about)
+- [Contact and bug reports](https://postquantumready.dev/contact)
+- [Privacy policy](https://postquantumready.dev/privacy)
+- [Pricing (free and open source)](https://postquantumready.dev/pricing.md)
+- [Agent instructions](https://postquantumready.dev/agents.md)
+- [Streamable HTTP MCP server](https://postquantumready.dev/mcp)
+- [MCP AI Catalog](https://postquantumready.dev/.well-known/ai-catalog.json)
+- [MCP server card](https://postquantumready.dev/mcp/server-card)
+- [Well-known MCP server card](https://postquantumready.dev/.well-known/mcp/server-card.json)
+- [MCP Registry manifest](https://postquantumready.dev/server.json)
+- [Agent skills discovery index](https://postquantumready.dev/.well-known/agent-skills/index.json)
+- [OpenAPI 3.1 specification](https://postquantumready.dev/openapi.json)
+- [RFC 9727 API catalog](https://postquantumready.dev/.well-known/api-catalog)
+- [XML sitemap](https://postquantumready.dev/sitemap.xml)
+
+## Scoring summary (100 points)
+
+Total Score = Traffic Encryption (0-60) + Certificates (0-40)
+
+### Traffic Encryption (60 points)
+- Key exchange (45 pts):
+  - Standardized NIST ML-KEM hybrid (X25519MLKEM768, SecP256r1MLKEM768, SecP384r1MLKEM1024) or pure ML-KEM (MLKEM512/768/1024): 45
+  - Legacy draft X25519Kyber768Draft00: 30
+  - Larger classical interim curves (P-384, P-521): 18
+  - Classical 256-bit ECC (X25519, P-256) or other classical/non-PFS: 0
+- Protocol, minimum TLS version, and forward secrecy (15 pts):
+  - TLSv1.3 with TLSv1.2+ minimum (TLS 1.0/1.1 disabled): 15
+  - TLSv1.3 with deprecated TLS 1.0 or 1.1 still accepted: 5 (-10 pt penalty)
+  - TLSv1.2 with ECDHE forward secrecy (TLSv1.2 min): 8 (0 if TLS 1.0/1.1 enabled)
+  - Older TLS or non-PFS only: 0
+- Also probes whether static non-forward-secret RSA key exchange (TLS_RSA_WITH_*) is accepted on TLS 1.2.
+
+### Certificates (40 points)
+- Algorithm strength and Chrome / Apple CA trust (28 pts):
+  - Full post-quantum chain (ML-DSA / SLH-DSA): 28
+  - Strong classical interim (P-384, P-521, RSA-3072+): 24
+  - Classical RSA-2048: 18
+  - Non-CNSA ECC / EdDSA leaf under non-P-256 CA (ECDSA P-256 leaf, Ed25519, Ed448): 2
+  - Chains to an ECDSA P-256 CA (intermediate or terminating root): 0 (forfeits lifetime bonus for 0/40 total ahead of Chrome and Apple's March 15, 2027 P-256 CA distrust and Apple's January 15, 2027 P-256 CA subscriber signing ban; caps grade at F on/after March 15, 2027)
+  - Weak (RSA < 2048, SHA-1/MD5), expired, or untrusted chain: 0-4 (0 if expired/untrusted, no lifetime bonus)
+- Certificate lifetime (proxy for automated rotation readiness, 12 pts, valid non-P-256-CA chains only):
+  - <= 100 days (March 2027 CA/B Forum limit): 12
+  - 101-200 days (current 2026 CA/B Forum limit): 8
+  - 201-400 days: 4
+  - > 400 days: 0
+
+### Grades
+- A+ (97-100): Reserved for full ML-KEM + post-quantum certificate chains. Not yet reachable on the public WebPKI; browsers target Merkle Tree Certificates starting around Q3 2027.
+- A (88-96): Highest grade achievable on the public web today (ML-KEM + TLSv1.2+ min + P-384/RSA-3072+ or short-lived RSA-2048).
+- A- (82-87), B+ (75-81), B (65-74), C (50-64), D (35-49), F (0-34, or any P-256 CA chain on/after March 15, 2027).
+
+## Caching and rate limits
+- Public agent endpoints (`/mcp` and `/api/v1/check`) allow 60 requests per IP per 60 seconds and return IETF `RateLimit-Policy` and `RateLimit` headers.
+- Errors on `/api/v1/check` follow RFC 9457 `application/problem+json`.
+
+## Integrations
+- [Full site as one file](https://postquantumready.dev/llms-full.txt): every page in Markdown.
+- README badge: `https://postquantumready.dev/api/v1/badge?domain=example.com` returns an SVG with the live grade.
+- Embeddable report card: `<iframe src="https://postquantumready.dev/embed/example.com" width="380" height="170">`. Social card PNG: `/og/example.com`.
+- Claude Code plugin: `/plugin marketplace add nirholas/post-quantum-ready` then `/plugin install post-quantum-ready@post-quantum-ready` (MCP tools plus the audit skill).
+- Gemini CLI extension: `gemini extensions install https://github.com/nirholas/post-quantum-ready`.
+- Agent skill: [SKILL.md](https://github.com/nirholas/post-quantum-ready/blob/main/skills/post-quantum-ready/SKILL.md), also at `/.well-known/agent-skills/index.json`.
+- ChatGPT custom GPT Actions: import `https://postquantumready.dev/openapi.json` (no auth).
+- MCP registry name: `io.github.nirholas/post-quantum-ready`.
